@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f0f4f8; padding: 15px; display: flex; justify-content: center; }
+        .card { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 100%; max-width: 450px; border-top: 10px solid #0056b3; }
+        h2 { text-align: center; color: #333; margin-bottom: 20px; font-size: 1.2rem; }
+        
+        .section { margin-bottom: 20px; position: relative; }
+        label { font-size: 0.8rem; font-weight: bold; color: #555; display: block; margin-bottom: 5px; }
+        input, select { width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 12px; box-sizing: border-box; font-size: 0.9rem; }
+        input:focus { border-color: #0056b3; outline: none; }
+
+        /* Dropdown Suggestion */
+        .suggestion-box { position: absolute; background: white; border: 1px solid #ddd; width: 100%; z-index: 100; max-height: 150px; overflow-y: auto; display: none; border-radius: 0 0 12px 12px; }
+        .suggestion-box div { padding: 10px; cursor: pointer; font-size: 0.85rem; border-bottom: 1px solid #f9f9f9; }
+        .suggestion-box div:hover { background: #e3f2fd; }
+
+        .hrd-alert { background: #e3f2fd; padding: 10px; border-radius: 10px; text-align: center; margin-top: 10px; font-size: 0.85rem; display: none; }
+        
+        /* Grafik Batang */
+        .chart-container { display: flex; align-items: flex-end; justify-content: space-between; height: 120px; background: #fafafa; border-bottom: 2px solid #333; margin: 20px 0; padding: 5px; }
+        .bar { width: 6%; background: #0056b3; border-radius: 3px 3px 0 0; transition: height 0.3s; position: relative; }
+        .bar:hover::after { content: attr(data-value) '%'; position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 0.6rem; font-weight: bold; }
+        .month-label { font-size: 0.55rem; text-align: center; width: 6%; margin-top: 5px; font-weight: bold; color: #777; }
+
+        .btn-save { background: #28a745; color: white; border: none; padding: 12px; width: 100%; border-radius: 12px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>DASHBOARD EVALUASI AHA</h2>
+    
+    <div class="section">
+        <label>Ketik Nama Karyawan:</label>
+        <input type="text" id="namaInput" placeholder="Cari nama karyawan..." onkeyup="cariKaryawan()">
+        <div id="suggestion" class="suggestion-box"></div>
+        <div id="hrdInfo" class="hrd-alert">
+            HRD Pengawas: <strong id="namaHRD"></strong>
+        </div>
+    </div>
+
+    <div id="inputNilaiSection" style="display:none; border-top: 1px solid #eee; padding-top: 15px;">
+        <label>Input Nilai Bulanan:</label>
+        <div style="display: flex; gap: 8px;">
+            <select id="selectBulan">
+                <option value="0">Jan</option><option value="1">Feb</option><option value="2">Mar</option>
+                <option value="3">Apr</option><option value="4">Mei</option><option value="5">Jun</option>
+                <option value="6">Jul</option><option value="7">Agu</option><option value="8">Sep</option>
+                <option value="9">Okt</option><option value="10">Nov</option><option value="11">Des</option>
+            </select>
+            <input type="number" id="nilaiBaru" placeholder="Nilai 1-100" style="width: 50%;">
+        </div>
+        <button class="btn-save" onclick="updateData()">Simpan Nilai</button>
+
+        <div class="chart-container" id="grafik"></div>
+        <div style="display: flex; justify-content: space-between;" id="labels"></div>
+        
+        <p id="rataRata" style="text-align: center; font-weight: bold; margin-top: 15px; color: #0056b3;"></p>
+    </div>
+</div>
+
+<script>
+    const dataKaryawan = {
+        "Manzilina Qhistina": ["ABDUL GHIFARI", "AKMALLUL KARIM", "ALDIANSYAH PUTRA PRATAMA", "ALDO HENDIKA PUTRA ALFIANSYAH SUHENRA", "ALVIRA CAHYA PRADITA", "BRYAN ADAM", "CHRISTIAN KANDER SIMBOLON", "CIARA ARVANIZA", "DECO FIRMANSYAH LUAS", "DIO GANIO ABHINAYA", "ELVAN NUR FIQIH", "FARELL TRISTAN RAMADHAN", "FELICIA ZENE ZAHRA", "FIRJATULLAH NAUFAL FARRAS", "FIRZATUN NAFSIAH", "FITRI AMELIA", "GHIVRY ANNISA RAMADHANI", "KEYZIA JO", "KHEISYA LUNA SALSABILLA", "MARCELLA", "MUHAMAD REYHAN HUTRIONO", "NABILAH AYU PROBO RETNO", "NIKE AMELIA AGUSTIN", "NISA RAFIDAH", "RAFLI ARDHAN AZZURA", "AHMAD DEANDRA SAPUTRA"],
+        "Lusi": ["RAKHA ARYAPUTRA", "SALFA SEFTIANI", "SATRIA RAKHA FAUZAN", "SELA PUSPITA MONITA", "SITI NAJWAH", "SULIS ZASQIA RAMADHANI", "SYIFA SAHLA RAYHANNA", "VANESSA PUTRI APRILIANA", "ARYA ADITYA", "NICKO ANDREA PUTRA"]
+    };
+
+    let allKaryawan = [];
+    for (let hrd in dataKaryawan) {
+        dataKaryawan[hrd].forEach(nama => allKaryawan.push({nama, hrd}));
+    }
+
+    let trenNilai = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const bulanLabel = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+    function cariKaryawan() {
+        const input = document.getElementById('namaInput').value.toUpperCase();
+        const sugg = document.getElementById('suggestion');
+        sugg.innerHTML = '';
+
+        if (input.length < 1) { sugg.style.display = 'none'; return; }
+
+        const filtered = allKaryawan.filter(k => k.nama.includes(input));
+        if (filtered.length > 0) {
+            sugg.style.display = 'block';
+            filtered.forEach(k => {
+                const div = document.createElement('div');
+                div.innerText = k.nama;
+                div.onclick = () => {
+                    document.getElementById('namaInput').value = k.nama;
+                    document.getElementById('namaHRD').innerText = k.hrd;
+                    document.getElementById('hrdInfo').style.display = 'block';
+                    document.getElementById('inputNilaiSection').style.display = 'block';
+                    sugg.style.display = 'none';
+                    resetData();
+                };
+                sugg.appendChild(div);
+            });
+        }
+    }
+
+    function resetData() {
+        trenNilai = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        renderGrafik();
+    }
+
+    function renderGrafik() {
+        const grafik = document.getElementById('grafik');
+        const labels = document.getElementById('labels');
+        grafik.innerHTML = '';
+        labels.innerHTML = '';
+
+        let total = 0;
+        let count = 0;
+
+        trenNilai.forEach((n, i) => {
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            bar.style.height = n + '%';
+            bar.setAttribute('data-value', n);
+            grafik.appendChild(bar);
+
+            const lbl = document.createElement('div');
+            lbl.className = 'month-label';
+            lbl.innerText = bulanLabel[i];
+            labels.appendChild(lbl);
+
+            if(n > 0) { total += parseInt(n); count++; }
+        });
+
+        const rata = count > 0 ? (total / count).toFixed(1) : 0;
+        document.getElementById('rataRata').innerText = "Rata-rata Kinerja Tahunan: " + rata + "%";
+    }
+
+    function updateData() {
+        const bln = document.getElementById('selectBulan').value;
+        const val = document.getElementById('nilaiBaru').value;
+        if (val === "" || val > 100) { alert("Nilai harus 1-100"); return; }
+        trenNilai[bln] = val;
+        renderGrafik();
+    }
+
+    renderGrafik();
+</script>
+
+</body>
+</html>
